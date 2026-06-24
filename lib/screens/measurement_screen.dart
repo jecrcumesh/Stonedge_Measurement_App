@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../repositories/measurement_repository.dart';
 import '../models/measurement.dart';
 import '../models/less_area.dart';
-import '../services/excel_export_service.dart';
+import '../services/excel_export_service_syncfusion.dart';
 import '../services/file_share_service.dart';
 import '../services/pdf_export_service.dart';
 
@@ -900,7 +900,7 @@ const Text(
 
 Future<void> exportExcel() async {
   final path =
-      await ExcelExportService()
+      await ExcelExportServiceSyncfusion()
           .exportChallan(
     widget.challanId,
   );
@@ -912,7 +912,7 @@ debugPrint('Excel Path: $path');
 }
 
 Future<void> shareExcel() async {
-  final service = ExcelExportService();
+  final service = ExcelExportServiceSyncfusion();
 
   final path = await service.exportChallan(
     widget.challanId,
