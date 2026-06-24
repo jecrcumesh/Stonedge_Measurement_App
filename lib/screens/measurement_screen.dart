@@ -255,8 +255,8 @@ Future<void> saveMeasurements() async {
   isDense: true,
   contentPadding:
       const EdgeInsets.symmetric(
-    horizontal: 10,
-    vertical: 10,
+    horizontal: 8,
+    vertical: 8,
   ),
 ),
     );
@@ -277,7 +277,7 @@ Future<void> saveMeasurements() async {
       ),
       child: Padding(
         padding:
-            const EdgeInsets.all(8),
+            const EdgeInsets.all(6),
         child: Column(
           children: [
             Row(
@@ -374,14 +374,17 @@ return Card(
   ),
       child: Padding(
         padding:
-            const EdgeInsets.all(12),
+            const EdgeInsets.all(8),
         child: Column(
           crossAxisAlignment:
               CrossAxisAlignment.start,
           children: [
             Container(
   padding:
-      const EdgeInsets.all(12),
+      const EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 6,
+  ),
   decoration:
       BoxDecoration(
     color:
@@ -398,7 +401,7 @@ return Card(
         style:
             const TextStyle(
           color: Colors.white,
-          fontSize: 18,
+          fontSize: 16,
           fontWeight:
               FontWeight.bold,
         ),
@@ -419,14 +422,6 @@ return Card(
 
             const SizedBox(
               height: 12,
-            ),
-
-            const Text(
-              'Gross Measurement',
-              style: TextStyle(
-                fontWeight:
-                    FontWeight.bold,
-              ),
             ),
 
             const SizedBox(
@@ -474,7 +469,10 @@ return Card(
             ),
 
             Container(
-  padding: const EdgeInsets.all(8),
+  padding: const EdgeInsets.symmetric(
+    horizontal: 10,
+    vertical: 6,
+  ),
   decoration: BoxDecoration(
     color: const Color(0xFFE8F5E9),
     borderRadius: BorderRadius.circular(8),
@@ -483,7 +481,7 @@ return Card(
     'Gross SqFt : ${row.grossSqFt.toStringAsFixed(2)}',
     style: const TextStyle(
       fontWeight: FontWeight.bold,
-      fontSize: 16,
+      fontSize: 14,
     ),
   ),
 ),
@@ -736,20 +734,26 @@ Future<void> loadMeasurements() async {
             ),
             const SizedBox(height: 8),
             Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: exportPdf,
-                    icon: const Icon(
-                      Icons.picture_as_pdf,
-                    ),
-                    label:
-                        const Text('PDF'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
+  children: [
+    Expanded(
+      child: FilledButton.icon(
+        onPressed: exportPdf,
+        icon: const Icon(
+          Icons.picture_as_pdf,
+        ),
+        label: const Text('PDF'),
+      ),
+    ),
+    const SizedBox(width: 8),
+    Expanded(
+      child: FilledButton.icon(
+        onPressed: showShareOptions,
+        icon: const Icon(Icons.share),
+        label: const Text('Share'),
+      ),
+    ),
+  ],
+),
           ],
         );
       }
@@ -807,7 +811,7 @@ Future<void> loadMeasurements() async {
           Container(
             padding:
                 const EdgeInsets.all(
-              16,
+              10,
             ),
             decoration:
                 BoxDecoration(
@@ -881,28 +885,11 @@ const Text(
   style: const TextStyle(
     color: Color(0xFFD4AF37),
     fontWeight: FontWeight.bold,
-    fontSize: 30,
+    fontSize: 24,
   ),
 ),
 ],
 ),
-                const SizedBox(
-                  height: 12,
-                ),
-                SizedBox(
-                  width:
-                      double.infinity,
-                  child:
-                      FilledButton.icon(
-                    onPressed: addRow,
-                    icon: const Icon(
-                      Icons.add,
-                    ),
-                    label: const Text(
-                      'Add Row',
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
