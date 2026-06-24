@@ -1,0 +1,33 @@
+name: stonedge_measurement
+description: Stonedge Measurement App
+publish_to: 'none'
+version: 1.0.0+1
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.4.2
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  excel: ^4.0.6
+  share_plus: ^10.0.2
+  open_filex: ^4.5.0
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  file_picker: ^10.3.2
+  intl: ^0.20.2
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/stonedge_logo.png
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+flutter_launcher_icons:
+  android: true
+  ios: true
+  macos:
+    generate: true
+  image_path: "assets/images/stonedge_logo.png"
+  remove_alpha_ios: true
