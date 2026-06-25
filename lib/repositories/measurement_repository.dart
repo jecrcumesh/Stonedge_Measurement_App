@@ -50,10 +50,6 @@ await db.transaction((txn) async {
     final children =
         lessAreas[index] ?? [];
 
-    print(
-      'Saving ${children.length} less areas',
-    );
-
     for (final less
         in children) {
       await txn.insert(

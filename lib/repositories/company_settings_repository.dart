@@ -30,18 +30,20 @@ class CompanySettingsRepository {
 
     if (rows.isEmpty) {
       return CompanySettings(
-        id: 1,
-        companyName:
-            'Stonedge Private Limited',
-        address:
-            'First Floor 32-33, Rivier Arcade, 100 Feet Road, Nr. Prahladnagar Garden, Satellite, Ahmedabad, Gujarat, 380015',
-        phone:
-            '+91-9714944008',
-        email:
-            'info@thestonedge.com',
-        website:
-            'www.thestonedge.com',
-        logoPath: '',
+id: 1,
+companyName:
+    'Stonedge Private Limited',
+address:
+    'First Floor 32-33, Rivier Arcade, 100 Feet Road, Nr. Prahladnagar Garden, Satellite, Ahmedabad, Gujarat, 380015',
+phone:
+    '+91-9714944008',
+email:
+    'info@thestonedge.com',
+website:
+    'www.thestonedge.com',
+gstin:
+    '',
+logoPath: '',
       );
     }
 

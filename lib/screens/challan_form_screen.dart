@@ -3,9 +3,15 @@ import 'package:intl/intl.dart';
 
 import '../models/challan.dart';
 import '../repositories/challan_repository.dart';
+import 'measurement_screen.dart';
 
 class ChallanFormScreen extends StatefulWidget {
-  const ChallanFormScreen({super.key});
+  final Challan? challan;
+
+  const ChallanFormScreen({
+    super.key,
+    this.challan,
+  });
 
   @override
   State<ChallanFormScreen> createState() =>
@@ -14,6 +20,8 @@ class ChallanFormScreen extends StatefulWidget {
 
 class _ChallanFormScreenState
     extends State<ChallanFormScreen> {
+      bool get isEdit =>
+    widget.challan != null;
   final challanController =
       TextEditingController();
 
@@ -34,10 +42,31 @@ class _ChallanFormScreenState
 
   final repo = ChallanRepository();
 
-  @override
-  void initState() {
-    super.initState();
+@override
+void initState() {
+  super.initState();
 
+  if (isEdit) {
+    final c = widget.challan!;
+
+    challanController.text =
+        c.challanNo;
+
+    customerController.text =
+        c.customerName;
+
+    dateController.text =
+        c.date;
+
+    materialController.text =
+        c.material;
+
+    vehicleController.text =
+        c.vehicleNo;
+
+    remarksController.text =
+        c.remarks;
+  } else {
     dateController.text =
         DateFormat(
           'dd/MM/yyyy',
@@ -45,6 +74,7 @@ class _ChallanFormScreenState
           DateTime.now(),
         );
   }
+}
 
   Future<void> pickDate() async {
     final selectedDate =
@@ -74,30 +104,49 @@ class _ChallanFormScreenState
 
   Future<void> save() async {
     try {
-      final id = await repo.insert(
-        Challan(
-          challanNo:
-              challanController.text,
-          date:
-              dateController.text,
-          customerName:
-              customerController.text,
-          material:
-              materialController.text,
-          vehicleNo:
-              vehicleController.text,
-          remarks:
-              remarksController.text,
-        ),
-      );
+      int id;
+
+final challan = Challan(
+  id: widget.challan?.id,
+  challanNo:
+      challanController.text,
+  date:
+      dateController.text,
+  customerName:
+      customerController.text,
+  material:
+      materialController.text,
+  vehicleNo:
+      vehicleController.text,
+  remarks:
+      remarksController.text,
+);
+
+if (isEdit) {
+  await repo.update(challan);
+  id = challan.id!;
+} else {
+  id = await repo.insert(challan);
+}
 
       debugPrint(
         'SAVE SUCCESS. ID = $id',
       );
 
-      if (!mounted) return;
+if (!mounted) return;
 
-      Navigator.pop(context, true);
+await Navigator.pushReplacement(
+  context,
+  MaterialPageRoute(
+    builder: (_) => MeasurementScreen(
+      challanId: id,
+    ),
+  ),
+);
+
+if (mounted) {
+  Navigator.pop(context, true);
+}
     } catch (e, stackTrace) {
       debugPrint(
         'SAVE ERROR: $e',
@@ -135,9 +184,11 @@ class _ChallanFormScreenState
 Widget build(BuildContext context) {
   return Scaffold(
     appBar: AppBar(
-      title: const Text(
-        'New Challan',
-      ),
+      title: Text(
+  isEdit
+      ? 'Edit Challan'
+      : 'New Challan',
+),
     ),
     body: SingleChildScrollView(
       padding:
@@ -257,8 +308,11 @@ Widget build(BuildContext context) {
                   onPressed: save,
                   icon:
                       const Icon(Icons.save),
-                  label:
-                      const Text('Save'),
+                  label: Text(
+  isEdit
+      ? 'Update Challan'
+      : 'Save',
+),
                 ),
               ),
             ],

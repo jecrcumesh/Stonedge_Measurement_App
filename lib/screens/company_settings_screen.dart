@@ -40,6 +40,8 @@ class _CompanySettingsScreenState
 
   final websiteController =
       TextEditingController();
+  final gstinController =
+    TextEditingController();
 
   String logoPath = '';
 
@@ -67,6 +69,8 @@ class _CompanySettingsScreenState
 
     websiteController.text =
         settings.website;
+    gstinController.text =
+    settings.gstin;
 
     logoPath =
         settings.logoPath;
@@ -77,7 +81,6 @@ class _CompanySettingsScreenState
   }
 
 Future<void> pickLogo() async {
-  print('Choose logo clicked');
 
   try {
     final result =
@@ -87,7 +90,6 @@ Future<void> pickLogo() async {
     );
 
     if (result == null) {
-      print('User cancelled');
       return;
     }
 
@@ -124,9 +126,6 @@ Future<void> pickLogo() async {
       logoPath = storedLogoPath;
     });
 
-    print(
-      'Logo copied to: $storedLogoPath',
-    );
   } catch (e) {
     print(
       'File picker error: $e',
@@ -154,6 +153,8 @@ Future<void> pickLogo() async {
           emailController.text,
       website:
           websiteController.text,
+      gstin:
+    gstinController.text,
       logoPath: logoPath,
     );
 
@@ -268,10 +269,35 @@ Future<void> pickLogo() async {
                     OutlineInputBorder(),
               ),
             ),
+            
+            const SizedBox(
+  height: 12,
+),
+
+TextField(
+  controller:
+      gstinController,
+  decoration:
+      const InputDecoration(
+    labelText:
+        'GSTIN',
+    border:
+        OutlineInputBorder(),
+  ),
+),
 
             const SizedBox(
               height: 20,
             ),
+
+            const SizedBox(
+  height: 12,
+),
+
+
+const SizedBox(
+  height: 20,
+),
 
             Card(
               child: Padding(

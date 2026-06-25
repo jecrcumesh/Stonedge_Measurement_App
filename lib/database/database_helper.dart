@@ -20,7 +20,7 @@ class DatabaseHelper {
         'stonedge_v4.db',
       ),
 
-      version: 3,
+      version: 4,
 
       onCreate: (db, version) async {
         await db.execute('''
@@ -61,6 +61,7 @@ address TEXT,
 phone TEXT,
 email TEXT,
 website TEXT,
+gstin TEXT,
 logo_path TEXT
 )
 ''');
@@ -84,6 +85,14 @@ logo_path TEXT
 )
 ''');
         }
+  if (oldVersion < 4) {
+  await db.execute(
+    '''
+    ALTER TABLE company_settings
+    ADD COLUMN gstin TEXT
+    '''
+  );
+}
       },
     );
 

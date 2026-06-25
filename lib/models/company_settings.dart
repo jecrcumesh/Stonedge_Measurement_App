@@ -5,6 +5,7 @@ class CompanySettings {
   final String phone;
   final String email;
   final String website;
+  final String gstin;
   final String logoPath;
 
   CompanySettings({
@@ -14,6 +15,7 @@ class CompanySettings {
     required this.phone,
     required this.email,
     required this.website,
+    required this.gstin,
     required this.logoPath,
   });
 
@@ -25,6 +27,7 @@ class CompanySettings {
       'phone': phone,
       'email': email,
       'website': website,
+      'gstin': gstin,
       'logo_path': logoPath,
     };
   }
@@ -44,6 +47,8 @@ class CompanySettings {
           map['email'] ?? '',
       website:
           map['website'] ?? '',
+      gstin:
+    map['gstin'] ?? '',
       logoPath:
           map['logo_path'] ?? '',
     );

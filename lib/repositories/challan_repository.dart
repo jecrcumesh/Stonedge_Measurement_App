@@ -50,6 +50,20 @@ class ChallanRepository {
     );
   }
 
+  Future<int> update(
+  Challan challan,
+) async {
+  final db =
+      await DatabaseHelper.instance.database;
+
+  return db.update(
+    'challans',
+    challan.toMap(),
+    where: 'id=?',
+    whereArgs: [challan.id],
+  );
+}
+
   Future<int> delete(int id) async {
     final db =
         await DatabaseHelper.instance.database;

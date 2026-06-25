@@ -183,24 +183,47 @@ class _ChallanListScreenState
                       ],
                     ),
 
-                    trailing:
-                        IconButton(
-                      icon:
-                          const Icon(
-                        Icons.delete,
-                        color:
-                            Colors.red,
-                      ),
-                      onPressed:
-                          () async {
-                        if (challan.id !=
-                            null) {
-                          await deleteChallan(
-                            challan.id!,
-                          );
-                        }
-                      },
-                    ),
+trailing: PopupMenuButton<String>(
+  onSelected: (value) async {
+    switch (value) {
+      case 'edit':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                ChallanFormScreen(
+              challan: challan,
+            ),
+          ),
+        );
+
+        loadData();
+        break;
+
+      case 'delete':
+        if (challan.id != null) {
+          await deleteChallan(
+            challan.id!,
+          );
+        }
+        break;
+    }
+  },
+  itemBuilder: (context) => [
+    const PopupMenuItem(
+      value: 'edit',
+      child: Text(
+        'Edit Challan',
+      ),
+    ),
+    const PopupMenuItem(
+      value: 'delete',
+      child: Text(
+        'Delete',
+      ),
+    ),
+  ],
+),
 
                     onTap: () {
                       Navigator.push(
