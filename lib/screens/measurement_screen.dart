@@ -112,13 +112,171 @@ class _MeasurementScreenState
     setState(() {});
   }
 
-  void addRow() {
-    setState(() {
+  void addRow([
+  int count = 1,
+]) {
+  setState(() {
+    for (
+      int i = 0;
+      i < count;
+      i++
+    ) {
       rows.add(
         MeasurementRow(),
       );
-    });
-  }
+    }
+  });
+}
+
+Future<void> showAddRowsBottomSheet() async {
+  final controller =
+      TextEditingController();
+
+  await showModalBottomSheet(
+    context: context,
+    shape:
+        const RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(
+        top: Radius.circular(20),
+      ),
+    ),
+    builder: (context) {
+      return Padding(
+        padding:
+            const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize:
+              MainAxisSize.min,
+          children: [
+
+            const Text(
+              'Add Measurement Rows',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight:
+                    FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(
+              height: 20,
+            ),
+
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(
+                        context);
+                    addRow(5);
+                  },
+                  child: const Text(
+                    '5 Rows',
+                  ),
+                ),
+
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(
+                        context);
+                    addRow(10);
+                  },
+                  child: const Text(
+                    '10 Rows',
+                  ),
+                ),
+
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(
+                        context);
+                    addRow(20);
+                  },
+                  child: const Text(
+                    '20 Rows',
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(
+              height: 20,
+            ),
+
+            TextField(
+              controller:
+                  controller,
+              keyboardType:
+                  TextInputType.number,
+              decoration:
+                  const InputDecoration(
+                labelText:
+                    'Custom Rows',
+                border:
+                    OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(
+              height: 20,
+            ),
+
+            Row(
+              children: [
+
+                Expanded(
+                  child:
+                      OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(
+                          context);
+                    },
+                    child:
+                        const Text(
+                      'Cancel',
+                    ),
+                  ),
+                ),
+
+                const SizedBox(
+                  width: 10,
+                ),
+
+                Expanded(
+                  child:
+                      FilledButton(
+                    onPressed: () {
+
+                      final count =
+                          int.tryParse(
+                                controller
+                                    .text,
+                              ) ??
+                              1;
+
+                      Navigator.pop(
+                          context);
+
+                      addRow(count);
+                    },
+                    child:
+                        const Text(
+                      'Add',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
 
   void deleteRow(int index) {
     if (rows.length == 1) {
@@ -131,6 +289,39 @@ class _MeasurementScreenState
       rows.removeAt(index);
     });
   }
+
+void duplicateRow(
+  int index,
+) {
+  final source = rows[index];
+
+  final newRow = MeasurementRow();
+
+  newRow.grossLengthController.text =
+      source.grossLengthController.text;
+
+  newRow.grossWidthController.text =
+      source.grossWidthController.text;
+
+  for (final less in source.lessAreas) {
+    final area = LessArea();
+
+    area.lengthController.text =
+        less.lengthController.text;
+
+    area.widthController.text =
+        less.widthController.text;
+
+    newRow.lessAreas.add(area);
+  }
+
+  setState(() {
+    rows.insert(
+      index + 1,
+      newRow,
+    );
+  });
+}
 
   void addLessArea(
     MeasurementRow row,
@@ -395,29 +586,54 @@ return Card(
     ),
   ),
   child: Row(
-    children: [
-      Text(
-        'Measurement ${index + 1}',
-        style:
-            const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight:
-              FontWeight.bold,
-        ),
+  children: [
+
+    Text(
+      'Measurement ${index + 1}',
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
       ),
-      const Spacer(),
-      IconButton(
-        onPressed: () {
-          deleteRow(index);
-        },
-        icon: const Icon(
-          Icons.delete,
-          color: Colors.white,
+    ),
+
+    const Spacer(),
+
+    IconButton(
+      iconSize: 20,
+      constraints: const BoxConstraints(),
+      padding: const EdgeInsets.all(6),
+      tooltip: 'Duplicate',
+      onPressed: () {
+        duplicateRow(index);
+        ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Measurement duplicated'),
+          duration: Duration(seconds: 1),
         ),
+      );
+      },
+      icon: const Icon(
+        Icons.copy_all,
+        color: Colors.white,
       ),
-    ],
-  ),
+    ),
+
+    IconButton(
+      iconSize: 20,
+      constraints: const BoxConstraints(),
+      padding: const EdgeInsets.all(6),
+      tooltip: 'Delete',
+      onPressed: () {
+        deleteRow(index);
+      },
+      icon: const Icon(
+        Icons.delete,
+        color: Colors.white,
+      ),
+    ),
+  ],
+),
 ),
 
             const SizedBox(
@@ -666,7 +882,8 @@ Future<void> loadMeasurements() async {
   icon: const Icon(
     Icons.add_circle_outline,
   ),
-  onPressed: addRow,
+  onPressed:
+    showAddRowsBottomSheet,
 ),
 
     IconButton(
