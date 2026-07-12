@@ -7,6 +7,26 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../repositories/challan_repository.dart';
 import '../repositories/measurement_repository.dart';
+import '../repositories/material_repository.dart';
+
+// Result of writing one material section's
+// table (group header + data rows + totals +
+// mini summary) to the sheet. `nextRow` tells
+// the caller where it's safe to start writing
+// whatever comes after this section.
+class _SectionResult {
+  final int nextRow;
+  final double totalGross;
+  final double totalLess;
+  final double totalNet;
+
+  _SectionResult({
+    required this.nextRow,
+    required this.totalGross,
+    required this.totalLess,
+    required this.totalNet,
+  });
+}
 
 class ExcelExportServiceSyncfusion {
   final ChallanRepository _challanRepository =
@@ -15,6 +35,10 @@ class ExcelExportServiceSyncfusion {
   final MeasurementRepository
       _measurementRepository =
       MeasurementRepository();
+
+  final MaterialRepository
+      _materialRepository =
+      MaterialRepository();
 
   Future<String> exportChallan(
     int challanId,
@@ -30,20 +54,61 @@ class ExcelExportServiceSyncfusion {
       );
     }
 
+    // A challan may have several material
+    // sections (e.g. multiple marble
+    // qualities) under one Challan No. Legacy
+    // challans have none, and export exactly
+    // as before using challan.material.
+    final materials =
+        await _materialRepository.getByChallan(
+      challanId,
+    );
+
     final measurementData =
         await _measurementRepository
             .loadMeasurementSet(
       challanId,
     );
 
+    final isGranite =
+        challan.material == 'Granite';
+
     final workbook = Workbook();
 
     final sheet =
         workbook.worksheets[0];
-        sheet.getRangeByIndex(1, 1).rowHeight = 28;
-sheet.getRangeByIndex(2, 1).rowHeight = 22;
-sheet.getRangeByIndex(3, 1).rowHeight = 22;
-sheet.getRangeByIndex(4, 1).rowHeight = 22;
+    // =====================================
+// PAGE SETUP
+// =====================================
+
+sheet.pageSetup.paperSize =
+    ExcelPaperSize.paperA4;
+
+sheet.pageSetup.orientation =
+    ExcelPageOrientation.landscape;
+
+sheet.pageSetup.fitToPagesWide = 1;
+
+sheet.pageSetup.fitToPagesTall = 0;
+
+sheet.pageSetup.isCenterHorizontally = true;
+
+sheet.pageSetup.leftMargin = 0.20;
+
+sheet.pageSetup.rightMargin = 0.20;
+
+sheet.pageSetup.topMargin = 0.30;
+
+sheet.pageSetup.bottomMargin = 0.30;
+
+sheet.pageSetup.headerMargin = 0.20;
+
+sheet.pageSetup.footerMargin = 0.20;
+
+sheet.getRangeByIndex(1, 1).rowHeight = 42;
+sheet.getRangeByIndex(2, 1).rowHeight = 26;
+sheet.getRangeByIndex(3, 1).rowHeight = 24;
+sheet.getRangeByIndex(4, 1).rowHeight = 24;
     // =====================================
 // LOGO
 // =====================================
@@ -63,14 +128,14 @@ final picture =
       imageBytes,
     );
 
-picture.height = 70;
-picture.width = 70;    
+picture.height = 95;
+picture.width = 95;
     sheet.getRangeByIndex(1, 1, 100, 1).columnWidth = 8;
 
 for (int c = 2; c <= 14; c++) {
   sheet
       .getRangeByIndex(1, c, 100, c)
-      .columnWidth = 14;
+      .columnWidth = 11;
 }
 
     final sheetName =
@@ -86,45 +151,88 @@ sheet.name =
     // COMPANY HEADER
     // =====================================
 
-    sheet.getRangeByName('C1:N1').merge();
+    sheet.getRangeByName('B1:N1').merge();
 
     sheet
-        .getRangeByName('C1')
+        .getRangeByName('B1')
         .setText(
       'STONEDGE PRIVATE LIMITED',
     );
 
     final title =
-    sheet.getRangeByName('C1');
+    sheet.getRangeByName('B1');
 
-title.cellStyle.fontSize = 21;
+title.cellStyle.fontSize = 24;
 title.cellStyle.bold = true;
 title.cellStyle.hAlign =
-    HAlignType.left;
+    HAlignType.center;
+title.cellStyle.vAlign =
+    VAlignType.center;
 
-    sheet.getRangeByName('C2:N2').merge();
+    sheet.getRangeByName('B2:N2').merge();
 
     sheet
-        .getRangeByName('C2')
+        .getRangeByName('B2')
         .setText(
       'First Floor 32-33, Riviera Arcade, 100 Feet Road, Nr Prahladnagar Garden, Satellite, Ahmedabad, Gujarat, 380015',
     );
+    sheet
+    .getRangeByName('B2')
+    .cellStyle
+    .hAlign = HAlignType.center;
 
-sheet.getRangeByName('C3:N3').merge();
+sheet
+    .getRangeByName('B2')
+    .cellStyle
+    .fontSize = 11;
+
+sheet.getRangeByName('B3:N3').merge();
 
     sheet
-        .getRangeByName('C3')
+        .getRangeByName('B3')
         .setText(
       'Phone: +91-9714944008 | Email: info@thestonedge.com',
     );
+    sheet
+    .getRangeByName('B3')
+    .cellStyle
+    .hAlign = HAlignType.center;
 
-sheet.getRangeByName('C4:N4').merge();
+sheet
+    .getRangeByName('B3')
+    .cellStyle
+    .fontSize = 11;
+
+sheet.getRangeByName('B4:N4').merge();
 
     sheet
-        .getRangeByName('C4')
+        .getRangeByName('B4')
         .setText(
       'Website: https://www.thestonedge.com | GSTIN: 24ABRCS9714Q1ZB',
     );
+    sheet
+    .getRangeByName('B4')
+    .cellStyle
+    .hAlign = HAlignType.center;
+
+sheet
+    .getRangeByName('B4')
+    .cellStyle
+    .fontSize = 11;
+    sheet
+    .getRangeByName('C2')
+    .cellStyle
+    .fontSize = 11;
+
+sheet
+    .getRangeByName('C3')
+    .cellStyle
+    .fontSize = 11;
+
+sheet
+    .getRangeByName('C4')
+    .cellStyle
+    .fontSize = 11;
 
     // =====================================
     // TITLE
@@ -143,13 +251,18 @@ sheet.getRangeByName('C4:N4').merge();
     sheet.getRangeByName('A6');
 
 reportTitle.cellStyle.bold = true;
-reportTitle.cellStyle.fontSize = 16;
+reportTitle.cellStyle.fontSize = 18;
 reportTitle.cellStyle.hAlign =
     HAlignType.center;
 
     // =====================================
     // CHALLAN DETAILS
     // =====================================
+
+sheet.getRangeByIndex(8,1).rowHeight = 24;
+sheet.getRangeByIndex(9,1).rowHeight = 24;
+sheet.getRangeByIndex(10,1).rowHeight = 24;
+sheet.getRangeByIndex(11,1).rowHeight = 26;
 
     sheet
         .getRangeByName('A8')
@@ -160,9 +273,9 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
-    sheet
-        .getRangeByName('B8')
-        .setText(
+    sheet.getRangeByName('B8:C8').merge();
+
+    sheet.getRangeByName('B8').setText(
       challan.challanNo,
     );
 
@@ -175,6 +288,7 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
+sheet.getRangeByName('E8:F8').merge();
     sheet
         .getRangeByName('E8')
         .setText(
@@ -190,6 +304,7 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
+    sheet.getRangeByName('B9:C9').merge();
     sheet
         .getRangeByName('B9')
         .setText(
@@ -205,10 +320,15 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
+    sheet.getRangeByName('E9:F9').merge();
     sheet
         .getRangeByName('E9')
         .setText(
-      challan.material,
+      materials.isEmpty
+          ? challan.material
+          : (materials.length == 1
+              ? materials.first.displayLabel
+              : '${materials.length} Materials (see below)'),
     );
 
     sheet
@@ -220,6 +340,7 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
+    sheet.getRangeByName('B10:F10').merge();
     sheet
         .getRangeByName('B10')
         .setText(
@@ -235,6 +356,7 @@ reportTitle.cellStyle.hAlign =
     .backColor =
     '#E6E6E6';
 
+    sheet.getRangeByName('B11:F11').merge();
     sheet
         .getRangeByName('B11')
         .setText(
@@ -247,7 +369,7 @@ reportTitle.cellStyle.hAlign =
 
 final challanRange =
     sheet.getRangeByName(
-      'A8:E11',
+      'A8:F11',
     );
 
 challanRange
@@ -257,435 +379,93 @@ challanRange
     .lineStyle =
     LineStyle.medium;
     challanRange.cellStyle.bold = true;
-    // =====================================
-    // FIND MAX LESS AREAS
-    // =====================================
 
-    int maxLessAreas = 3;
+    // =====================================
+    // MEASUREMENT TABLE(S)
+    // One table per material section. Legacy
+    // challans (no sections) get exactly the
+    // single table they always had.
+    // =====================================
 
     int row = 14;
+    double grandGross = 0;
+    double grandLess = 0;
+    double grandNet = 0;
 
-  // =====================================
-// GROUP HEADER ROW (ROW 14)
-// =====================================
-
-sheet.getRangeByName('A14:A15').merge();
-
-sheet.getRangeByName('B14:D14').merge();
-sheet.getRangeByName('E14:G14').merge();
-sheet.getRangeByName('H14:J14').merge();
-sheet.getRangeByName('K14:M14').merge();
-sheet.getRangeByName('N14').setText('FINAL');
-sheet.getRangeByName('N15').setText('Net SqFt');
-
-sheet.getRangeByName('A14').setText('Sr');
-
-sheet.getRangeByName('B14').setText(
-  'GROSS AREA',
-);
-
-sheet.getRangeByName('E14').setText(
-  'LESS AREA 1',
-);
-
-sheet.getRangeByName('H14').setText(
-  'LESS AREA 2',
-);
-
-sheet.getRangeByName('K14').setText(
-  'LESS AREA 3',
-);
-
-sheet.getRangeByName('N14').setText(
-  'FINAL',
-);
-
-// =====================================
-// GROUP HEADER COLORS
-// =====================================
-
-sheet
-    .getRangeByName('B14:D15')
-    .cellStyle
-    .backColor = '#D9EAD3';
-
-sheet
-    .getRangeByName('E14:G15')
-    .cellStyle
-    .backColor = '#FFF2CC';
-
-sheet
-    .getRangeByName('H14:J15')
-    .cellStyle
-    .backColor = '#D9EAD3';
-
-sheet
-    .getRangeByName('K14:M15')
-    .cellStyle
-    .backColor = '#FCE5CD';
-
-sheet
-    .getRangeByName('N14:N15')
-    .cellStyle
-    .backColor = '#E6E6E6';
-
-// =====================================
-// DETAIL HEADER ROW (ROW 15)
-// =====================================
-
-sheet.getRangeByName('B15').setText('L');
-sheet.getRangeByName('C15').setText('W');
-sheet.getRangeByName('D15').setText('SqFt');
-
-sheet.getRangeByName('E15').setText('L');
-sheet.getRangeByName('F15').setText('W');
-sheet.getRangeByName('G15').setText('SqFt');
-
-sheet.getRangeByName('H15').setText('L');
-sheet.getRangeByName('I15').setText('W');
-sheet.getRangeByName('J15').setText('SqFt');
-
-sheet.getRangeByName('K15').setText('L');
-sheet.getRangeByName('L15').setText('W');
-sheet.getRangeByName('M15').setText('SqFt');
-
-sheet.getRangeByName('N15').setText(
-  'Net SqFt',
-);
-    // =====================================
-// HEADER STYLING
-// =====================================
-
-final headerRange =
-    sheet.getRangeByName(
-      'A14:N15',
-    );
-
-headerRange.cellStyle.bold = true;
-headerRange.cellStyle.borders.all.lineStyle =
-    LineStyle.medium;
-headerRange.cellStyle.hAlign =
-    HAlignType.center;
-
-
-    // =====================================
-    // DATA ROWS
-    // =====================================
-
-    row = 16;
-
-    double totalGross = 0;
-    double totalLess = 0;
-    double totalNet = 0;
-
-    int sr = 1;
-
-    for (final item
-        in measurementData) {
-      final measurement =
-          item['measurement']
-              as Map<String,
-                  dynamic>;
-
-      final lessAreas =
-          item['less_areas']
-              as List<dynamic>;
-
-      final length =
-          (measurement[
-                      'gross_length']
-                  as num)
-              .toDouble();
-
-      final width =
-          (measurement[
-                      'gross_width']
-                  as num)
-              .toDouble();
-
-      final gross =
-          (length * width) /
-              144;
-
-      double less = 0;
-
-      int dataCol = 1;
-
-      sheet
-          .getRangeByIndex(
-        row,
-        dataCol++,
-      )
-          .setNumber(
-        sr.toDouble(),
+    if (materials.isEmpty) {
+      final result = _writeSectionTable(
+        sheet: sheet,
+        startRow: row,
+        measurementData: measurementData,
+        isGranite: isGranite,
       );
 
-      sheet
-          .getRangeByIndex(
-        row,
-        dataCol++,
-      )
-          .setNumber(length);
+      row = result.nextRow;
+    } else {
+      for (final material in materials) {
+        final sectionData =
+            await _measurementRepository
+                .loadMeasurementSet(
+          challanId,
+          materialId: material.id,
+        );
+
+        final result = _writeSectionTable(
+          sheet: sheet,
+          startRow: row,
+          measurementData: sectionData,
+          isGranite: material.isGranite,
+          sectionLabel:
+              material.displayLabel,
+        );
+
+        grandGross += result.totalGross;
+        grandLess += result.totalLess;
+        grandNet += result.totalNet;
+
+        // A gap row between sections.
+        row = result.nextRow + 1;
+      }
+
+      // =====================================
+      // GRAND TOTAL ACROSS ALL SECTIONS
+      // =====================================
 
       sheet
-          .getRangeByIndex(
-        row,
-        dataCol++,
-      )
-          .setNumber(width);
+          .getRangeByIndex(row, 1)
+          .rowHeight = 26;
 
-     final grossCell =
-    sheet.getRangeByIndex(
-  row,
-  dataCol++,
-);
+      final grandRange =
+          sheet.getRangeByName(
+        'A$row:N$row',
+      );
 
-grossCell.setNumber(
-  double.parse(
-    gross.toStringAsFixed(2),
-  ),
-);
-grossCell.numberFormat = '0.00';
+      grandRange.merge();
 
- for (
-  int i = 0;
-  i < maxLessAreas;
-  i++
-) {
-  if (i < lessAreas.length) {
-    final area =
-        lessAreas[i]
-            as Map<String, dynamic>;
+      sheet.getRangeByIndex(row, 1).setText(
+        'GRAND TOTAL (All Materials)   '
+        'Gross: ${grandGross.toStringAsFixed(2)}   '
+        'Less: ${grandLess.toStringAsFixed(2)}   '
+        'Net: ${grandNet.toStringAsFixed(2)} SqFt',
+      );
 
-    final lessL =
-        (area['length'] as num)
-            .toDouble();
+      grandRange.cellStyle.bold = true;
+      grandRange.cellStyle.fontSize = 13;
+      grandRange.cellStyle.backColor =
+          '#1A3C5E';
+      grandRange.cellStyle.fontColor =
+          '#FFFFFF';
+      grandRange.cellStyle.hAlign =
+          HAlignType.center;
+      grandRange.cellStyle.vAlign =
+          VAlignType.center;
 
-    final lessW =
-        (area['width'] as num)
-            .toDouble();
-
-    final lessSq =
-        (lessL * lessW) / 144;
-
-    less += lessSq;
-
-    sheet
-        .getRangeByIndex(
-          row,
-          dataCol++,
-        )
-        .setNumber(lessL);
-
-    sheet
-        .getRangeByIndex(
-          row,
-          dataCol++,
-        )
-        .setNumber(lessW);
-
-    final lessCell =
-        sheet.getRangeByIndex(
-      row,
-      dataCol++,
-    );
-
-    lessCell.setNumber(
-      double.parse(
-        lessSq.toStringAsFixed(2),
-      ),
-    );
-
-    lessCell.numberFormat =
-        '0.00';
-  } else {
-    sheet
-        .getRangeByIndex(
-          row,
-          dataCol++,
-        )
-        .setText('-');
-
-    sheet
-        .getRangeByIndex(
-          row,
-          dataCol++,
-        )
-        .setText('-');
-
-    sheet
-        .getRangeByIndex(
-          row,
-          dataCol++,
-        )
-        .setText('-');
-  }
-}
-
-
-      final net =
-          gross - less;
-
-final netCell =
-    sheet.getRangeByIndex(
-  row,
-  dataCol,
-);
-
-netCell.setNumber(
-  double.parse(
-    net.toStringAsFixed(2),
-  ),
-);
-netCell.numberFormat = '0.00';
-
-      totalGross += gross;
-      totalLess += less;
-      totalNet += net;
-
-      sr++;
-      row++;
- 
+      row += 2;
     }
 
-final dataRange =
-    sheet.getRangeByName(
-      'A16:N${row - 1}',
-    );
-
-dataRange.cellStyle.hAlign =
-    HAlignType.center;
-
-dataRange
-    .cellStyle
-    .borders
-    .all
-    .lineStyle =
-    LineStyle.thin;
-
-    final totalRow = row;
- sheet
-    .getRangeByIndex(row, 1)
-    .setText('TOTAL');
-
-row++;
-// =====================================
-// TOTAL ROW BORDER
-// =====================================
-
-final totalRange =
-    sheet.getRangeByName(
-      'A$totalRow:N$totalRow',
-    );
-
-totalRange
-    .cellStyle
-    .borders
-    .all
-    .lineStyle =
-    LineStyle.medium;
-
-totalRange.cellStyle.bold =
-    true;
-    totalRange.cellStyle.backColor =
-    '#F2F2F2';
     // =====================================
-    // SUMMARY
+    // FOOTER
     // =====================================
-
-    row += 1;
-
-    sheet
-        .getRangeByIndex(
-      row,
-      1,
-    )
-        .setText(
-      'Total Gross SqFt',
-    );
-        final grossSummary =
-    sheet.getRangeByIndex(
-  row,
-  2,
-);
-
-grossSummary.setNumber(
-  double.parse(
-    totalGross.toStringAsFixed(2),
-  ),
-);
-grossSummary.numberFormat = '0.00';
-
-    row++;
-
-    sheet
-        .getRangeByIndex(
-      row,
-      1,
-    )
-        .setText(
-      'Total Less SqFt',
-    );
-
-final lessSummary =
-    sheet.getRangeByIndex(
-  row,
-  2,
-);
-
-lessSummary.setNumber(
-  double.parse(
-    totalLess.toStringAsFixed(2),
-  ),
-);
-lessSummary.numberFormat = '0.00';
-
-    row++;
-
-    sheet
-        .getRangeByIndex(
-      row,
-      1,
-    )
-        .setText(
-      'Net Final SqFt',
-    );
-
-final netSummary =
-    sheet.getRangeByIndex(
-  row,
-  2,
-);
-
-netSummary.setNumber(
-  double.parse(
-    totalNet.toStringAsFixed(2),
-  ),
-);
-netSummary.numberFormat = '0.00';
-final summaryStartRow =
-    row - 2;
-
-final summaryEndRow =
-    row;
-
-final summaryRange =
-    sheet.getRangeByName(
-      'A$summaryStartRow:B$summaryEndRow',
-    );
-
-summaryRange
-    .cellStyle
-    .borders
-    .all
-    .lineStyle =
-    LineStyle.medium;
-summaryRange.cellStyle.bold =
-    true;
-summaryRange.cellStyle.backColor =
-    '#F2F2F2';
-
-row += 2;
 
 sheet
     .getRangeByName(
@@ -708,7 +488,7 @@ sheet
     .getRangeByIndex(row, 1)
     .cellStyle
     .hAlign =
-    HAlignType.left;
+    HAlignType.right;
 
 row += 1;
 
@@ -768,5 +548,527 @@ final file = File(
     );
 
     return file.path;
+  }
+
+  // Writes one material section's group
+  // header, data rows, totals row, and mini
+  // summary starting at `startRow`. If
+  // `sectionLabel` is given, a title bar is
+  // printed above the table (used for
+  // multi-material challans); legacy
+  // single-section challans pass null and get
+  // exactly the original layout.
+  _SectionResult _writeSectionTable({
+    required Worksheet sheet,
+    required int startRow,
+    required List<Map<String, dynamic>>
+        measurementData,
+    required bool isGranite,
+    String? sectionLabel,
+  }) {
+    // Only show as many "Less Area" column
+    // groups as are actually used across this
+    // section's rows (capped at 3). Granite
+    // never has Less Areas at all.
+    final maxLessAreas = isGranite
+        ? 0
+        : _computeMaxLessAreas(measurementData);
+
+    const int grossStartCol = 2;
+    const int grossEndCol = 4;
+
+    // Work out this section's final column
+    // up-front (independent of row position)
+    // so a section-title bar can span exactly
+    // the right width.
+    int probeCol = grossEndCol + 1;
+    for (int i = 0; i < maxLessAreas; i++) {
+      probeCol += 3;
+    }
+    final finalCol = probeCol;
+    final finalLetter = _colLetter(finalCol);
+
+    int row = startRow;
+
+    if (sectionLabel != null &&
+        sectionLabel.trim().isNotEmpty) {
+      sheet.getRangeByIndex(row, 1).rowHeight =
+          24;
+
+      final labelRange = sheet.getRangeByName(
+        'A$row:$finalLetter$row',
+      );
+
+      labelRange.merge();
+
+      sheet
+          .getRangeByIndex(row, 1)
+          .setText('Material : $sectionLabel');
+
+      labelRange.cellStyle.bold = true;
+      labelRange.cellStyle.fontSize = 13;
+      labelRange.cellStyle.backColor =
+          '#1A3C5E';
+      labelRange.cellStyle.fontColor =
+          '#FFFFFF';
+      labelRange.cellStyle.hAlign =
+          HAlignType.left;
+      labelRange.cellStyle.vAlign =
+          VAlignType.center;
+
+      row += 1;
+    }
+
+    // =====================================
+    // GROUP HEADER ROW
+    // =====================================
+
+    final groupHeaderRow = row;
+    final detailHeaderRow = row + 1;
+
+    sheet
+        .getRangeByName(
+          'A$groupHeaderRow:A$detailHeaderRow',
+        )
+        .merge();
+    sheet
+        .getRangeByIndex(groupHeaderRow, 1)
+        .setText('Sr');
+
+    sheet
+        .getRangeByName(
+          'B$groupHeaderRow:D$groupHeaderRow',
+        )
+        .merge();
+    sheet
+        .getRangeByIndex(
+          groupHeaderRow,
+          grossStartCol,
+        )
+        .setText('GROSS AREA');
+
+    sheet
+        .getRangeByIndex(
+          detailHeaderRow,
+          grossStartCol,
+        )
+        .setText('L');
+    sheet
+        .getRangeByIndex(
+          detailHeaderRow,
+          grossStartCol + 1,
+        )
+        .setText('W');
+    sheet
+        .getRangeByIndex(
+          detailHeaderRow,
+          grossEndCol,
+        )
+        .setText('SqFt');
+
+    sheet
+        .getRangeByName(
+          'B$groupHeaderRow:D$detailHeaderRow',
+        )
+        .cellStyle
+        .backColor = '#D9EAD3';
+
+    const lessColors = [
+      '#FFF2CC',
+      '#D9EAD3',
+      '#FCE5CD',
+    ];
+
+    int currentCol = grossEndCol + 1;
+
+    for (int i = 0; i < maxLessAreas; i++) {
+      final sCol = currentCol;
+      final eCol = currentCol + 2;
+
+      final sLetter = _colLetter(sCol);
+      final eLetter = _colLetter(eCol);
+
+      sheet
+          .getRangeByName(
+            '$sLetter$groupHeaderRow:$eLetter$groupHeaderRow',
+          )
+          .merge();
+
+      sheet
+          .getRangeByIndex(
+            groupHeaderRow,
+            sCol,
+          )
+          .setText('LESS AREA ${i + 1}');
+
+      sheet
+          .getRangeByIndex(
+            detailHeaderRow,
+            sCol,
+          )
+          .setText('L');
+      sheet
+          .getRangeByIndex(
+            detailHeaderRow,
+            sCol + 1,
+          )
+          .setText('W');
+      sheet
+          .getRangeByIndex(
+            detailHeaderRow,
+            eCol,
+          )
+          .setText('SqFt');
+
+      sheet
+          .getRangeByName(
+            '$sLetter$groupHeaderRow:$eLetter$detailHeaderRow',
+          )
+          .cellStyle
+          .backColor = lessColors[i];
+
+      currentCol = eCol + 1;
+    }
+
+    sheet
+        .getRangeByName(
+          '$finalLetter$groupHeaderRow:$finalLetter$detailHeaderRow',
+        )
+        .merge();
+
+    sheet
+        .getRangeByIndex(
+          groupHeaderRow,
+          finalCol,
+        )
+        .setText('FINAL');
+
+    sheet
+        .getRangeByIndex(
+          detailHeaderRow,
+          finalCol,
+        )
+        .setText('Net SqFt');
+
+    sheet
+        .getRangeByName(
+          '$finalLetter$groupHeaderRow:$finalLetter$detailHeaderRow',
+        )
+        .cellStyle
+        .backColor = '#E6E6E6';
+
+    final headerRange = sheet.getRangeByName(
+      'A$groupHeaderRow:$finalLetter$detailHeaderRow',
+    );
+
+    headerRange.cellStyle.bold = true;
+    headerRange.cellStyle.borders.all
+        .lineStyle = LineStyle.medium;
+    headerRange.cellStyle.hAlign =
+        HAlignType.center;
+
+    // =====================================
+    // DATA ROWS
+    // =====================================
+
+    row = detailHeaderRow + 1;
+    final firstDataRow = row;
+
+    double totalGross = 0;
+    double totalLess = 0;
+    double totalNet = 0;
+
+    int sr = 1;
+
+    for (final item in measurementData) {
+      sheet.getRangeByIndex(row, 1).rowHeight =
+          24;
+
+      final measurement =
+          item['measurement']
+              as Map<String, dynamic>;
+
+      final lessAreas =
+          item['less_areas']
+              as List<dynamic>;
+
+      final length =
+          (measurement['gross_length'] as num)
+              .toDouble();
+
+      final width =
+          (measurement['gross_width'] as num)
+              .toDouble();
+
+      final gross = (length * width) / 144;
+
+      double less = 0;
+      int dataCol = 1;
+
+      sheet
+          .getRangeByIndex(row, dataCol++)
+          .setNumber(sr.toDouble());
+
+      sheet
+          .getRangeByIndex(row, dataCol++)
+          .setNumber(length);
+
+      sheet
+          .getRangeByIndex(row, dataCol++)
+          .setNumber(width);
+
+      final grossCell =
+          sheet.getRangeByIndex(row, dataCol++);
+
+      grossCell.setNumber(
+        double.parse(gross.toStringAsFixed(2)),
+      );
+      grossCell.numberFormat = '0.00';
+
+      for (int i = 0; i < maxLessAreas; i++) {
+        if (i < lessAreas.length) {
+          final area = lessAreas[i]
+              as Map<String, dynamic>;
+
+          final lessL =
+              (area['length'] as num)
+                  .toDouble();
+
+          final lessW =
+              (area['width'] as num)
+                  .toDouble();
+
+          final lessSq = (lessL * lessW) / 144;
+
+          less += lessSq;
+
+          sheet
+              .getRangeByIndex(row, dataCol++)
+              .setNumber(lessL);
+
+          sheet
+              .getRangeByIndex(row, dataCol++)
+              .setNumber(lessW);
+
+          final lessCell = sheet.getRangeByIndex(
+            row,
+            dataCol++,
+          );
+
+          lessCell.setNumber(
+            double.parse(
+              lessSq.toStringAsFixed(2),
+            ),
+          );
+
+          lessCell.numberFormat = '0.00';
+        } else {
+          sheet
+              .getRangeByIndex(row, dataCol++)
+              .setText('-');
+
+          sheet
+              .getRangeByIndex(row, dataCol++)
+              .setText('-');
+
+          sheet
+              .getRangeByIndex(row, dataCol++)
+              .setText('-');
+        }
+      }
+
+      final net = gross - less;
+
+      final netCell =
+          sheet.getRangeByIndex(row, dataCol);
+
+      netCell.setNumber(
+        double.parse(net.toStringAsFixed(2)),
+      );
+      netCell.numberFormat = '0.00';
+
+      totalGross += gross;
+      totalLess += less;
+      totalNet += net;
+
+      sr++;
+      row++;
+    }
+
+    if (measurementData.isNotEmpty) {
+      final dataRange = sheet.getRangeByName(
+        'A$firstDataRow:$finalLetter${row - 1}',
+      );
+
+      dataRange.cellStyle.hAlign =
+          HAlignType.center;
+
+      dataRange.cellStyle.borders.all
+          .lineStyle = LineStyle.thin;
+    }
+
+    // =====================================
+    // TOTAL ROW
+    // =====================================
+
+    final totalRow = row;
+
+    sheet
+        .getRangeByIndex(row, 1)
+        .setText('TOTAL');
+
+    final totalGrossCell = sheet.getRangeByIndex(
+      totalRow,
+      grossEndCol,
+    );
+
+    totalGrossCell.setNumber(
+      double.parse(totalGross.toStringAsFixed(2)),
+    );
+    totalGrossCell.numberFormat = '0.00';
+
+    final totalNetCell = sheet.getRangeByIndex(
+      totalRow,
+      finalCol,
+    );
+
+    totalNetCell.setNumber(
+      double.parse(totalNet.toStringAsFixed(2)),
+    );
+    totalNetCell.numberFormat = '0.00';
+
+    row++;
+
+    final totalRange = sheet.getRangeByName(
+      'A$totalRow:$finalLetter$totalRow',
+    );
+
+    totalRange.cellStyle.borders.all.lineStyle =
+        LineStyle.medium;
+    totalRange.cellStyle.bold = true;
+    totalRange.cellStyle.fontSize = 12;
+
+    sheet.getRangeByIndex(totalRow, 1).rowHeight =
+        28;
+
+    totalRange.cellStyle.backColor = '#F2F2F2';
+
+    // =====================================
+    // MINI SUMMARY
+    // "Total Less SqFt" is omitted for
+    // Granite / when this section has no
+    // Less Areas at all.
+    // =====================================
+
+    row += 1;
+
+    final summaryStartRow = row;
+
+    sheet
+        .getRangeByIndex(row, 1)
+        .setText('Total Gross SqFt');
+
+    final grossSummary =
+        sheet.getRangeByIndex(row, grossEndCol);
+
+    grossSummary.setNumber(
+      double.parse(totalGross.toStringAsFixed(2)),
+    );
+    grossSummary.numberFormat = '0.00';
+
+    row++;
+
+    if (maxLessAreas > 0) {
+      sheet
+          .getRangeByIndex(row, 1)
+          .setText('Total Less SqFt');
+
+      final lessSummary = sheet.getRangeByIndex(
+        row,
+        grossEndCol,
+      );
+
+      lessSummary.setNumber(
+        double.parse(totalLess.toStringAsFixed(2)),
+      );
+      lessSummary.numberFormat = '0.00';
+
+      row++;
+    }
+
+    sheet
+        .getRangeByIndex(row, 1)
+        .setText('Net Final SqFt');
+
+    final netSummary =
+        sheet.getRangeByIndex(row, grossEndCol);
+
+    netSummary.setNumber(
+      double.parse(totalNet.toStringAsFixed(2)),
+    );
+    netSummary.numberFormat = '0.00';
+
+    final summaryEndRow = row;
+
+    final summaryRange = sheet.getRangeByName(
+      'A$summaryStartRow:E$summaryEndRow',
+    );
+
+    sheet
+        .getRangeByName(
+          'D$summaryStartRow:E$summaryEndRow',
+        )
+        .cellStyle
+        .hAlign = HAlignType.right;
+
+    summaryRange.cellStyle.borders.all.lineStyle =
+        LineStyle.medium;
+
+    for (
+      int r = summaryStartRow;
+      r <= summaryEndRow;
+      r++
+    ) {
+      sheet.getRangeByName('A$r:C$r').merge();
+    }
+
+    summaryRange.cellStyle.bold = true;
+    summaryRange.cellStyle.fontSize = 12;
+    summaryRange.cellStyle.backColor = '#F2F2F2';
+    summaryRange.cellStyle.vAlign =
+        VAlignType.center;
+
+    return _SectionResult(
+      nextRow: summaryEndRow + 1,
+      totalGross: totalGross,
+      totalLess: totalLess,
+      totalNet: totalNet,
+    );
+  }
+
+  // Converts a 1-based column number to its
+  // Excel column letter (1 -> A, 5 -> E, 14 -> N).
+  static String _colLetter(int col) {
+    return String.fromCharCode(64 + col);
+  }
+
+  // Finds the highest number of Less Areas
+  // used by any single measurement row, capped
+  // at 3 (the max the export template supports).
+  static int _computeMaxLessAreas(
+    List<Map<String, dynamic>> measurementData,
+  ) {
+    int maxCount = 0;
+
+    for (final item in measurementData) {
+      final lessAreas =
+          item['less_areas'] as List<dynamic>;
+
+      if (lessAreas.length > maxCount) {
+        maxCount = lessAreas.length;
+      }
+    }
+
+    return maxCount > 3 ? 3 : maxCount;
   }
 }

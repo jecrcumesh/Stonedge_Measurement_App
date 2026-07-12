@@ -3,12 +3,19 @@ class MeasurementModel {
 
   final int challanId;
 
+  // Which material section (within a
+  // multi-material challan) this row belongs
+  // to. Null for legacy single-section
+  // challans.
+  final int? materialId;
+
   final double grossLength;
   final double grossWidth;
 
   MeasurementModel({
     this.id,
     required this.challanId,
+    this.materialId,
     required this.grossLength,
     required this.grossWidth,
   });
@@ -21,6 +28,7 @@ class MeasurementModel {
 Map<String, dynamic> toMap() {
   return {
     'challan_id': challanId,
+    'material_id': materialId,
     'gross_length': grossLength,
     'gross_width': grossWidth,
   };
@@ -32,6 +40,7 @@ Map<String, dynamic> toMap() {
     return MeasurementModel(
       id: map['id'],
       challanId: map['challan_id'],
+      materialId: map['material_id'],
       grossLength:
           (map['gross_length'] as num)
               .toDouble(),

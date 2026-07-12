@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../repositories/measurement_repository.dart';
+import '../repositories/challan_repository.dart';
+import '../repositories/material_repository.dart';
 import '../models/measurement.dart';
 import '../models/less_area.dart';
+import '../models/challan.dart';
+import '../models/material_section.dart';
 import '../services/excel_export_service_syncfusion.dart';
 import '../services/file_share_service.dart';
 import '../services/pdf_export_service.dart';
@@ -80,6 +85,47 @@ class MeasurementRow {
   }
 }
 
+// Holds one material section's own rows, for
+// challans that have multiple materials (e.g.
+// several marble qualities) under one Challan
+// No. Legacy single-material challans never
+// create any of these; they keep using the
+// plain `rows` list below instead.
+class MaterialSectionState {
+  final MaterialSection info;
+  final List<MeasurementRow> rows;
+
+  MaterialSectionState(this.info)
+      : rows = [MeasurementRow()];
+
+  double get totalGross {
+    return rows.fold(
+      0,
+      (sum, row) => sum + row.grossSqFt,
+    );
+  }
+
+  double get totalLess {
+    return rows.fold(
+      0,
+      (sum, row) => sum + row.totalLessSqFt,
+    );
+  }
+
+  double get grandTotal {
+    return rows.fold(
+      0,
+      (sum, row) => sum + row.finalSqFt,
+    );
+  }
+
+  void dispose() {
+    for (final row in rows) {
+      row.dispose();
+    }
+  }
+}
+
 class MeasurementScreen
     extends StatefulWidget {
   final int challanId;
@@ -99,41 +145,98 @@ class _MeasurementScreenState
     extends State<MeasurementScreen> {
   final MeasurementRepository repository =
     MeasurementRepository();
+  final ChallanRepository challanRepository =
+      ChallanRepository();
+  final MaterialRepository materialRepository =
+      MaterialRepository();
+
+  // Legacy single-section state. Used whenever
+  // the challan has no material sections.
   final List<MeasurementRow> rows = [
     MeasurementRow(),
   ];
 
+  // Multi-material state. Non-empty only for
+  // challans that were created with (or later
+  // gained) more than one material section.
+  List<MaterialSectionState> sections = [];
+
+  bool get isMultiMaterial => sections.isNotEmpty;
+
+  Challan? challan;
+
+  bool get isGranite =>
+      challan?.material == 'Granite';
+
   @override
   void initState() {
     super.initState();
-    loadMeasurements();
+    loadAll();
+  }
+
+  Future<void> loadAll() async {
+    await loadChallan();
+
+    final materials = await materialRepository
+        .getByChallan(widget.challanId);
+
+    if (materials.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          sections = materials
+              .map(
+                (m) => MaterialSectionState(m),
+              )
+              .toList();
+        });
+      }
+
+      await loadSectionMeasurements();
+    } else {
+      await loadMeasurements();
+    }
+  }
+
+  Future<void> loadChallan() async {
+    final result = await challanRepository
+        .getById(widget.challanId);
+
+    if (mounted) {
+      setState(() {
+        challan = result;
+      });
+    }
   }
   void refresh() {
     setState(() {});
   }
 
-  void addRow([
-  int count = 1,
-]) {
-  setState(() {
-    for (
-      int i = 0;
-      i < count;
-      i++
-    ) {
-      rows.add(
-        MeasurementRow(),
-      );
-    }
-  });
-}
+  void addRowTo(
+    List<MeasurementRow> targetRows, [
+    int count = 1,
+  ]) {
+    setState(() {
+      for (
+        int i = 0;
+        i < count;
+        i++
+      ) {
+        targetRows.add(
+          MeasurementRow(),
+        );
+      }
+    });
+  }
 
-Future<void> showAddRowsBottomSheet() async {
+Future<void> showAddRowsBottomSheet(
+  List<MeasurementRow> targetRows,
+) async {
   final controller =
       TextEditingController();
 
   await showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     shape:
         const RoundedRectangleBorder(
       borderRadius:
@@ -143,8 +246,16 @@ Future<void> showAddRowsBottomSheet() async {
     ),
     builder: (context) {
       return Padding(
-        padding:
-            const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 +
+              MediaQuery.of(context)
+                  .viewInsets
+                  .bottom,
+        ),
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize:
               MainAxisSize.min,
@@ -172,7 +283,7 @@ Future<void> showAddRowsBottomSheet() async {
                   onPressed: () {
                     Navigator.pop(
                         context);
-                    addRow(5);
+                    addRowTo(targetRows, 5);
                   },
                   child: const Text(
                     '5 Rows',
@@ -183,7 +294,7 @@ Future<void> showAddRowsBottomSheet() async {
                   onPressed: () {
                     Navigator.pop(
                         context);
-                    addRow(10);
+                    addRowTo(targetRows, 10);
                   },
                   child: const Text(
                     '10 Rows',
@@ -194,7 +305,7 @@ Future<void> showAddRowsBottomSheet() async {
                   onPressed: () {
                     Navigator.pop(
                         context);
-                    addRow(20);
+                    addRowTo(targetRows, 20);
                   },
                   child: const Text(
                     '20 Rows',
@@ -211,7 +322,17 @@ Future<void> showAddRowsBottomSheet() async {
               controller:
                   controller,
               keyboardType:
-                  TextInputType.number,
+                  TextInputType.text,
+              inputFormatters: [
+                FilteringTextInputFormatter
+                    .digitsOnly,
+              ],
+              textInputAction:
+                  TextInputAction.done,
+              onSubmitted: (_) {
+                FocusScope.of(context)
+                    .unfocus();
+              },
               decoration:
                   const InputDecoration(
                 labelText:
@@ -261,7 +382,10 @@ Future<void> showAddRowsBottomSheet() async {
                       Navigator.pop(
                           context);
 
-                      addRow(count);
+                      addRowTo(
+                        targetRows,
+                        count,
+                      );
                     },
                     child:
                         const Text(
@@ -273,27 +397,32 @@ Future<void> showAddRowsBottomSheet() async {
             ),
           ],
         ),
+        ),
       );
     },
   );
 }
 
-  void deleteRow(int index) {
-    if (rows.length == 1) {
+  void deleteRowFrom(
+    List<MeasurementRow> targetRows,
+    int index,
+  ) {
+    if (targetRows.length == 1) {
       return;
     }
 
-    rows[index].dispose();
+    targetRows[index].dispose();
 
     setState(() {
-      rows.removeAt(index);
+      targetRows.removeAt(index);
     });
   }
 
-void duplicateRow(
+void duplicateRowIn(
+  List<MeasurementRow> targetRows,
   int index,
 ) {
-  final source = rows[index];
+  final source = targetRows[index];
 
   final newRow = MeasurementRow();
 
@@ -316,7 +445,7 @@ void duplicateRow(
   }
 
   setState(() {
-    rows.insert(
+    targetRows.insert(
       index + 1,
       newRow,
     );
@@ -370,9 +499,49 @@ void duplicateRow(
     );
   }
 
-Future<void> saveMeasurements() async {
-  final repository = MeasurementRepository();
+  double get multiTotalGross {
+    return sections.fold(
+      0,
+      (sum, section) =>
+          sum + section.totalGross,
+    );
+  }
 
+  double get multiTotalLess {
+    return sections.fold(
+      0,
+      (sum, section) =>
+          sum + section.totalLess,
+    );
+  }
+
+  double get multiGrandTotal {
+    return sections.fold(
+      0,
+      (sum, section) =>
+          sum + section.grandTotal,
+    );
+  }
+
+Future<void> saveMeasurements() async {
+  if (isMultiMaterial) {
+    for (final section in sections) {
+      await saveSectionMeasurements(section);
+    }
+  } else {
+    await saveLegacyMeasurements();
+  }
+
+  if (mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Measurements Saved'),
+      ),
+    );
+  }
+}
+
+Future<void> saveLegacyMeasurements() async {
   List<MeasurementModel> measurements = [];
   Map<int, List<LessAreaModel>> lessMap = {};
 
@@ -420,26 +589,92 @@ Future<void> saveMeasurements() async {
     measurements,
     lessMap,
   );
+}
 
-  if (mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Measurements Saved'),
-      ),
+Future<void> saveSectionMeasurements(
+  MaterialSectionState section,
+) async {
+  List<MeasurementModel> measurements = [];
+  Map<int, List<LessAreaModel>> lessMap = {};
+
+  int tempId = 1;
+
+  for (final row in section.rows) {
+    final measurement = MeasurementModel(
+      challanId: widget.challanId,
+      materialId: section.info.id,
+      grossLength:
+          double.tryParse(
+                row.grossLengthController.text,
+              ) ??
+              0,
+      grossWidth:
+          double.tryParse(
+                row.grossWidthController.text,
+              ) ??
+              0,
     );
+
+    measurements.add(measurement);
+
+    lessMap[tempId] =
+        row.lessAreas.map((e) {
+      return LessAreaModel(
+        measurementId: tempId,
+        length:
+            double.tryParse(
+                  e.lengthController.text,
+                ) ??
+                0,
+        width:
+            double.tryParse(
+                  e.widthController.text,
+                ) ??
+                0,
+      );
+    }).toList();
+
+    tempId++;
   }
+
+  await repository.saveMeasurementSet(
+    widget.challanId,
+    measurements,
+    lessMap,
+    materialId: section.info.id,
+  );
 }
 
   Widget buildNumberField(
-    TextEditingController controller,
-  ) {
+    TextEditingController controller, {
+    TextInputAction textInputAction =
+        TextInputAction.done,
+  }) {
     return TextField(
       controller: controller,
-      keyboardType:
-          const TextInputType.numberWithOptions(
-        decimal: true,
-      ),
+      // Using a text keyboard (instead of a
+      // number/decimal pad) so iOS shows a
+      // visible Next/Done key on the
+      // keyboard's return button. iOS number
+      // pads have no return key at all.
+      keyboardType: TextInputType.text,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          RegExp(r'[0-9.]'),
+        ),
+      ],
+      textInputAction: textInputAction,
       onChanged: (_) => refresh(),
+      onSubmitted: (_) {
+        if (textInputAction ==
+            TextInputAction.next) {
+          FocusScope.of(context)
+              .nextFocus();
+        } else {
+          FocusScope.of(context)
+              .unfocus();
+        }
+      },
       decoration:
           InputDecoration(
   border: const OutlineInputBorder(),
@@ -507,6 +742,9 @@ Future<void> saveMeasurements() async {
                       buildNumberField(
                         lessArea
                             .lengthController,
+                        textInputAction:
+                            TextInputAction
+                                .next,
                       ),
                     ],
                   ),
@@ -551,9 +789,14 @@ Future<void> saveMeasurements() async {
   }
 
   Widget buildMeasurementCard(
+    List<MeasurementRow> targetRows,
     MeasurementRow row,
-    int index,
-  ) {
+    int index, {
+    bool? sectionIsGranite,
+  }) {
+    final effectiveIsGranite =
+        sectionIsGranite ?? isGranite;
+
 return Card(
   elevation: 4,
   margin: const EdgeInsets.only(
@@ -605,7 +848,7 @@ return Card(
       padding: const EdgeInsets.all(6),
       tooltip: 'Duplicate',
       onPressed: () {
-        duplicateRow(index);
+        duplicateRowIn(targetRows, index);
         ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Measurement duplicated'),
@@ -625,7 +868,7 @@ return Card(
       padding: const EdgeInsets.all(6),
       tooltip: 'Delete',
       onPressed: () {
-        deleteRow(index);
+        deleteRowFrom(targetRows, index);
       },
       icon: const Icon(
         Icons.delete,
@@ -657,6 +900,8 @@ return Card(
           const SizedBox(height: 4),
           buildNumberField(
             row.grossLengthController,
+            textInputAction:
+                TextInputAction.next,
           ),
         ],
       ),
@@ -702,70 +947,72 @@ return Card(
   ),
 ),
 
-            const Divider(
-              height: 24,
-            ),
-
-            Row(
-              children: [
-                const Text(
-                  'Less Areas',
-                  style: TextStyle(
-                    fontWeight:
-                        FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                FilledButton.icon(
-                  onPressed: () {
-                    addLessArea(
-                      row,
-                    );
-                  },
-                  icon:
-                      const Icon(Icons.add),
-                  label: const Text(
-                    'Add Less',
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(
-              height: 8,
-            ),
-
-            ...List.generate(
-              row.lessAreas.length,
-              (lessIndex) =>
-                  buildLessAreaCard(
-                row,
-                lessIndex,
+            if (!effectiveIsGranite) ...[
+              const Divider(
+                height: 24,
               ),
-            ),
 
-            const Divider(
-  color: Colors.white30,
-),
-
-            Row(
-              children: [
-                const Text(
-                  'Total Less SqFt',
-                ),
-                const Spacer(),
-                Text(
-                  row.totalLessSqFt
-                      .toStringAsFixed(
-                    2,
+              Row(
+                children: [
+                  const Text(
+                    'Less Areas',
+                    style: TextStyle(
+                      fontWeight:
+                          FontWeight.bold,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: () {
+                      addLessArea(
+                        row,
+                      );
+                    },
+                    icon:
+                        const Icon(Icons.add),
+                    label: const Text(
+                      'Add Less',
+                    ),
+                  ),
+                ],
+              ),
 
-            const SizedBox(
-              height: 8,
-            ),
+              const SizedBox(
+                height: 8,
+              ),
+
+              ...List.generate(
+                row.lessAreas.length,
+                (lessIndex) =>
+                    buildLessAreaCard(
+                  row,
+                  lessIndex,
+                ),
+              ),
+
+              const Divider(
+                color: Colors.white30,
+              ),
+
+              Row(
+                children: [
+                  const Text(
+                    'Total Less SqFt',
+                  ),
+                  const Spacer(),
+                  Text(
+                    row.totalLessSqFt
+                        .toStringAsFixed(
+                      2,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(
+                height: 8,
+              ),
+            ],
 
             Row(
               children: [
@@ -798,10 +1045,277 @@ return Card(
     );
   }
 
+  Widget buildMaterialSectionBlock(
+    MaterialSectionState section,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(
+        bottom: 24,
+      ),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: Colors.grey.shade300,
+          width: 1.5,
+        ),
+        borderRadius:
+            BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment
+                          .start,
+                  children: [
+                    Text(
+                      section.info
+                          .displayLabel,
+                      style:
+                          const TextStyle(
+                        fontSize: 16,
+                        fontWeight:
+                            FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      section
+                          .info.materialType,
+                      style: TextStyle(
+                        color: Colors
+                            .grey.shade600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  showAddRowsBottomSheet(
+                    section.rows,
+                  );
+                },
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                ),
+                label: const Text(
+                  'Add Rows',
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+
+          ...List.generate(
+            section.rows.length,
+            (i) => buildMeasurementCard(
+              section.rows,
+              section.rows[i],
+              i,
+              sectionIsGranite:
+                  section.info.isGranite,
+            ),
+          ),
+
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              'Section Total : ${section.grandTotal.toStringAsFixed(2)} SqFt',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildMultiSectionList() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: sections.length + 1,
+      itemBuilder: (context, index) {
+        if (index == sections.length) {
+          return Padding(
+            padding: const EdgeInsets.only(
+              bottom: 24,
+            ),
+            child: OutlinedButton.icon(
+              onPressed:
+                  showAddMaterialSectionDialog,
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'Add Material Section',
+              ),
+            ),
+          );
+        }
+
+        return buildMaterialSectionBlock(
+          sections[index],
+        );
+      },
+    );
+  }
+
+  Future<void> showAddMaterialSectionDialog() async {
+    String materialType = 'Marble';
+    final qualityController =
+        TextEditingController();
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text(
+                'Add Material Section',
+              ),
+              content: Column(
+                mainAxisSize:
+                    MainAxisSize.min,
+                children: [
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 'Granite',
+                        label: Text(
+                          'Granite',
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: 'Marble',
+                        label: Text(
+                          'Marble',
+                        ),
+                      ),
+                    ],
+                    selected: <String>{
+                      materialType,
+                    },
+                    onSelectionChanged:
+                        (selection) {
+                      setDialogState(() {
+                        materialType =
+                            selection.first;
+                      });
+                    },
+                  ),
+
+                  const SizedBox(
+                    height: 12,
+                  ),
+
+                  TextField(
+                    controller:
+                        qualityController,
+                    decoration:
+                        const InputDecoration(
+                      labelText:
+                          'Material (optional)',
+                      hintText:
+                          'e.g. Michelangelo Italian Marble',
+                      border:
+                          OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(
+                      dialogContext,
+                    );
+                  },
+                  child: const Text(
+                    'Cancel',
+                  ),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final id =
+                        await materialRepository
+                            .insert(
+                      MaterialSection(
+                        challanId:
+                            widget.challanId,
+                        materialType:
+                            materialType,
+                        quality:
+                            qualityController
+                                .text
+                                .trim(),
+                        sortOrder:
+                            sections.length,
+                      ),
+                    );
+
+                    final savedSection =
+                        MaterialSection(
+                      id: id,
+                      challanId:
+                          widget.challanId,
+                      materialType:
+                          materialType,
+                      quality:
+                          qualityController
+                              .text
+                              .trim(),
+                      sortOrder:
+                          sections.length,
+                    );
+
+                    if (mounted) {
+                      setState(() {
+                        sections.add(
+                          MaterialSectionState(
+                            savedSection,
+                          ),
+                        );
+                      });
+                    }
+
+                    if (dialogContext
+                        .mounted) {
+                      Navigator.pop(
+                        dialogContext,
+                      );
+                    }
+                  },
+                  child: const Text('Add'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    qualityController.dispose();
+  }
+
   @override
   void dispose() {
     for (final row in rows) {
       row.dispose();
+    }
+
+    for (final section in sections) {
+      section.dispose();
     }
 
     super.dispose();
@@ -867,6 +1381,64 @@ Future<void> loadMeasurements() async {
     setState(() {});
   }
 }
+
+Future<void> loadSectionMeasurements() async {
+  for (final section in sections) {
+    final result =
+        await repository.loadMeasurementSet(
+      widget.challanId,
+      materialId: section.info.id,
+    );
+
+    if (result.isEmpty) {
+      continue;
+    }
+
+    for (final row in section.rows) {
+      row.dispose();
+    }
+
+    section.rows.clear();
+
+    for (final item in result) {
+      final measurement =
+          item['measurement']
+              as Map<String, dynamic>;
+
+      final lessAreas =
+          item['less_areas']
+              as List<dynamic>;
+
+      final row = MeasurementRow();
+
+      row.grossLengthController.text =
+          measurement['gross_length']
+              .toString();
+
+      row.grossWidthController.text =
+          measurement['gross_width']
+              .toString();
+
+      for (final less in lessAreas) {
+        final area = LessArea();
+
+        area.lengthController.text =
+            less['length'].toString();
+
+        area.widthController.text =
+            less['width'].toString();
+
+        row.lessAreas.add(area);
+      }
+
+      section.rows.add(row);
+    }
+  }
+
+  if (mounted) {
+    setState(() {});
+  }
+}
   @override
   Widget build(
     BuildContext context,
@@ -877,14 +1449,16 @@ Future<void> loadMeasurements() async {
     'Measurements',
   ),
   actions: [
-    IconButton(
-  tooltip: 'Add Row',
-  icon: const Icon(
-    Icons.add_circle_outline,
+    if (!isMultiMaterial)
+      IconButton(
+    tooltip: 'Add Row',
+    icon: const Icon(
+      Icons.add_circle_outline,
+    ),
+    onPressed: () {
+      showAddRowsBottomSheet(rows);
+    },
   ),
-  onPressed:
-    showAddRowsBottomSheet,
-),
 
     IconButton(
       tooltip: 'Save',
@@ -898,7 +1472,9 @@ Future<void> loadMeasurements() async {
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
+            child: isMultiMaterial
+                ? buildMultiSectionList()
+                : ListView.builder(
               padding:
                   const EdgeInsets.all(
                 12,
@@ -907,6 +1483,7 @@ Future<void> loadMeasurements() async {
               itemBuilder:
                   (context, index) {
                 return buildMeasurementCard(
+                  rows,
                   rows[index],
                   index,
                 );
@@ -1051,7 +1628,10 @@ Future<void> loadMeasurements() async {
 ),
                     const Spacer(),
 Text(
-  totalGross.toStringAsFixed(
+  (isMultiMaterial
+          ? multiTotalGross
+          : totalGross)
+      .toStringAsFixed(
     2,
   ),
   style: const TextStyle(
@@ -1071,7 +1651,10 @@ Text(
 ),
                     const Spacer(),
 Text(
-  totalLess.toStringAsFixed(
+  (isMultiMaterial
+          ? multiTotalLess
+          : totalLess)
+      .toStringAsFixed(
     2,
   ),
   style: const TextStyle(
@@ -1096,7 +1679,10 @@ const Text(
 ),
                     const Spacer(),
                     Text(
-  grandTotal.toStringAsFixed(
+  (isMultiMaterial
+          ? multiGrandTotal
+          : grandTotal)
+      .toStringAsFixed(
     2,
   ),
   style: const TextStyle(
@@ -1122,6 +1708,7 @@ Future<void> exportExcel() async {
     widget.challanId,
   );
 debugPrint('Excel Path: $path');
+  if (!mounted) return;
   await FileShareService.shareFile(
   context,
   path,
@@ -1135,6 +1722,7 @@ Future<void> shareExcel() async {
     widget.challanId,
   );
 
+  if (!mounted) return;
   await FileShareService.shareFile(
     context,
     path,
@@ -1148,6 +1736,7 @@ Future<void> exportPdf() async {
     widget.challanId,
   );
   debugPrint('PDF Path: $path');
+  if (!mounted) return;
   await FileShareService.shareFile(
   context,
   path,
@@ -1161,6 +1750,7 @@ Future<void> sharePdf() async {
     widget.challanId,
   );
 
+  if (!mounted) return;
   await FileShareService.shareFile(
     context,
     path,

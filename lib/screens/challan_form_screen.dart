@@ -2,8 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/challan.dart';
+import '../models/material_section.dart';
 import '../repositories/challan_repository.dart';
+import '../repositories/material_repository.dart';
 import 'measurement_screen.dart';
+
+// One row in the "Materials" list shown when
+// creating a new challan. Lets the user add
+// several materials (each with its own
+// Granite/Marble choice + a free-text Material
+// name, e.g. "White Satvario Italian Marble")
+// under a single challan, matching challans
+// like the Sayaji Hotels sample sheet.
+class _MaterialEntry {
+  String materialType = 'Marble';
+  final TextEditingController qualityController;
+
+  _MaterialEntry()
+      : qualityController =
+            TextEditingController();
+
+  void dispose() {
+    qualityController.dispose();
+  }
+}
 
 class ChallanFormScreen extends StatefulWidget {
   final Challan? challan;
@@ -31,8 +53,17 @@ class _ChallanFormScreenState
   final dateController =
       TextEditingController();
 
-  final materialController =
-      TextEditingController();
+  // Used only when isEdit == true: existing
+  // challans keep their original single
+  // Granite/Marble selector, unchanged.
+  String? selectedMaterial;
+
+  // Used only when isEdit == false: a new
+  // challan can have one or more material
+  // sections.
+  final List<_MaterialEntry> materialEntries = [
+    _MaterialEntry(),
+  ];
 
   final vehicleController =
       TextEditingController();
@@ -41,6 +72,7 @@ class _ChallanFormScreenState
       TextEditingController();
 
   final repo = ChallanRepository();
+  final materialRepo = MaterialRepository();
 
 @override
 void initState() {
@@ -58,8 +90,11 @@ void initState() {
     dateController.text =
         c.date;
 
-    materialController.text =
-        c.material;
+    selectedMaterial =
+        (c.material == 'Granite' ||
+                c.material == 'Marble')
+            ? c.material
+            : null;
 
     vehicleController.text =
         c.vehicleNo;
@@ -102,7 +137,41 @@ void initState() {
     setState(() {});
   }
 
+  void addMaterialEntry() {
+    setState(() {
+      materialEntries.add(
+        _MaterialEntry(),
+      );
+    });
+  }
+
+  void removeMaterialEntry(int index) {
+    if (materialEntries.length == 1) {
+      return;
+    }
+
+    materialEntries[index].dispose();
+
+    setState(() {
+      materialEntries.removeAt(index);
+    });
+  }
+
   Future<void> save() async {
+    if (isEdit) {
+      if (selectedMaterial == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please select Granite or Marble',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     try {
       int id;
 
@@ -114,8 +183,9 @@ final challan = Challan(
       dateController.text,
   customerName:
       customerController.text,
-  material:
-      materialController.text,
+  material: isEdit
+      ? (selectedMaterial ?? '')
+      : materialEntries.first.materialType,
   vehicleNo:
       vehicleController.text,
   remarks:
@@ -127,6 +197,24 @@ if (isEdit) {
   id = challan.id!;
 } else {
   id = await repo.insert(challan);
+
+  for (
+    int i = 0;
+    i < materialEntries.length;
+    i++
+  ) {
+    final entry = materialEntries[i];
+
+    await materialRepo.insert(
+      MaterialSection(
+        challanId: id,
+        materialType: entry.materialType,
+        quality: entry.qualityController.text
+            .trim(),
+        sortOrder: i,
+      ),
+    );
+  }
 }
 
       debugPrint(
@@ -174,10 +262,111 @@ if (mounted) {
     challanController.dispose();
     customerController.dispose();
     dateController.dispose();
-    materialController.dispose();
     vehicleController.dispose();
     remarksController.dispose();
+
+    for (final entry in materialEntries) {
+      entry.dispose();
+    }
+
     super.dispose();
+  }
+
+  Widget buildMaterialEntryCard(
+    int index,
+  ) {
+    final entry = materialEntries[index];
+
+    return Card(
+      color: Colors.grey.shade100,
+      margin: const EdgeInsets.only(
+        bottom: 10,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Material ${index + 1}',
+                  style: const TextStyle(
+                    fontWeight:
+                        FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                if (materialEntries.length >
+                    1)
+                  IconButton(
+                    iconSize: 20,
+                    constraints:
+                        const BoxConstraints(),
+                    padding:
+                        const EdgeInsets.all(
+                      6,
+                    ),
+                    tooltip: 'Remove',
+                    onPressed: () {
+                      removeMaterialEntry(
+                        index,
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.red,
+                    ),
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: 6),
+
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'Granite',
+                  label: Text('Granite'),
+                ),
+                ButtonSegment(
+                  value: 'Marble',
+                  label: Text('Marble'),
+                ),
+              ],
+              selected: <String>{
+                entry.materialType,
+              },
+              onSelectionChanged:
+                  (Set<String> selection) {
+                setState(() {
+                  entry.materialType =
+                      selection.first;
+                });
+              },
+            ),
+
+            const SizedBox(height: 10),
+
+            TextField(
+              controller:
+                  entry.qualityController,
+              decoration:
+                  const InputDecoration(
+                labelText:
+                    'Material (optional)',
+                hintText:
+                    'e.g. White Satvario Italian Marble',
+                border:
+                    OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -257,15 +446,91 @@ Widget build(BuildContext context) {
                 height: 12,
               ),
 
-              TextField(
-                controller:
-                    materialController,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Material',
+              if (isEdit) ...[
+                Align(
+                  alignment:
+                      Alignment.centerLeft,
+                  child: Text(
+                    'Material',
+                    style:
+                        Theme.of(context)
+                            .textTheme
+                            .bodySmall,
+                  ),
                 ),
-              ),
+
+                const SizedBox(
+                  height: 6,
+                ),
+
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'Granite',
+                      label: Text('Granite'),
+                    ),
+                    ButtonSegment(
+                      value: 'Marble',
+                      label: Text('Marble'),
+                    ),
+                  ],
+                  selected: selectedMaterial ==
+                          null
+                      ? <String>{}
+                      : <String>{
+                          selectedMaterial!,
+                        },
+                  emptySelectionAllowed: true,
+                  onSelectionChanged:
+                      (Set<String> selection) {
+                    setState(() {
+                      selectedMaterial =
+                          selection.isEmpty
+                              ? null
+                              : selection.first;
+                    });
+                  },
+                ),
+              ] else ...[
+                Align(
+                  alignment:
+                      Alignment.centerLeft,
+                  child: Text(
+                    'Materials',
+                    style:
+                        Theme.of(context)
+                            .textTheme
+                            .bodySmall,
+                  ),
+                ),
+
+                const SizedBox(
+                  height: 6,
+                ),
+
+                ...List.generate(
+                  materialEntries.length,
+                  (index) =>
+                      buildMaterialEntryCard(
+                    index,
+                  ),
+                ),
+
+                Align(
+                  alignment:
+                      Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        addMaterialEntry,
+                    icon: const Icon(
+                      Icons.add,
+                    ),
+                    label: const Text(
+                      'Add Material',
+                    ),
+                  ),
+                ),
+              ],
 
               const SizedBox(
                 height: 12,
