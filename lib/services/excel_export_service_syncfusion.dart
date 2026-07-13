@@ -679,6 +679,12 @@ final file = File(
       '#FCE5CD',
     ];
 
+    // Column letters of each Less Area's SqFt
+    // cell, in order. Reused below to build the
+    // Net SqFt formula for every data row and
+    // the "Total Less SqFt" SUM formula.
+    final lessSqFtLetters = <String>[];
+
     int currentCol = grossEndCol + 1;
 
     for (int i = 0; i < maxLessAreas; i++) {
@@ -687,6 +693,8 @@ final file = File(
 
       final sLetter = _colLetter(sCol);
       final eLetter = _colLetter(eCol);
+
+      lessSqFtLetters.add(eLetter);
 
       sheet
           .getRangeByName(
@@ -769,6 +777,12 @@ final file = File(
 
     // =====================================
     // DATA ROWS
+    // Gross/Less/Net cells hold live Excel
+    // formulas (not pre-computed literals), so
+    // editing a Length or Width cell after
+    // export automatically recalculates every
+    // dependent cell below it, including the
+    // Total row and mini summary.
     // =====================================
 
     row = detailHeaderRow + 1;
@@ -779,6 +793,13 @@ final file = File(
     double totalNet = 0;
 
     int sr = 1;
+
+    final lengthColLetter =
+        _colLetter(grossStartCol);
+    final widthColLetter =
+        _colLetter(grossStartCol + 1);
+    final grossColLetter =
+        _colLetter(grossEndCol);
 
     for (final item in measurementData) {
       sheet.getRangeByIndex(row, 1).rowHeight =
@@ -820,8 +841,8 @@ final file = File(
       final grossCell =
           sheet.getRangeByIndex(row, dataCol++);
 
-      grossCell.setNumber(
-        double.parse(gross.toStringAsFixed(2)),
+      grossCell.setFormula(
+        '$lengthColLetter$row*$widthColLetter$row/144',
       );
       grossCell.numberFormat = '0.00';
 
@@ -842,10 +863,12 @@ final file = File(
 
           less += lessSq;
 
+          final lCol = dataCol;
           sheet
               .getRangeByIndex(row, dataCol++)
               .setNumber(lessL);
 
+          final wCol = dataCol;
           sheet
               .getRangeByIndex(row, dataCol++)
               .setNumber(lessW);
@@ -855,10 +878,8 @@ final file = File(
             dataCol++,
           );
 
-          lessCell.setNumber(
-            double.parse(
-              lessSq.toStringAsFixed(2),
-            ),
+          lessCell.setFormula(
+            '${_colLetter(lCol)}$row*${_colLetter(wCol)}$row/144',
           );
 
           lessCell.numberFormat = '0.00';
@@ -882,9 +903,19 @@ final file = File(
       final netCell =
           sheet.getRangeByIndex(row, dataCol);
 
-      netCell.setNumber(
-        double.parse(net.toStringAsFixed(2)),
-      );
+      if (lessSqFtLetters.isEmpty) {
+        netCell.setFormula(
+          '$grossColLetter$row',
+        );
+      } else {
+        final refs = lessSqFtLetters
+            .map((l) => '$l$row')
+            .join(',');
+
+        netCell.setFormula(
+          '$grossColLetter$row-SUM($refs)',
+        );
+      }
       netCell.numberFormat = '0.00';
 
       totalGross += gross;
@@ -895,7 +926,9 @@ final file = File(
       row++;
     }
 
-    if (measurementData.isNotEmpty) {
+    final hasData = measurementData.isNotEmpty;
+
+    if (hasData) {
       final dataRange = sheet.getRangeByName(
         'A$firstDataRow:$finalLetter${row - 1}',
       );
@@ -912,6 +945,7 @@ final file = File(
     // =====================================
 
     final totalRow = row;
+    final lastDataRow = row - 1;
 
     sheet
         .getRangeByIndex(row, 1)
@@ -922,9 +956,13 @@ final file = File(
       grossEndCol,
     );
 
-    totalGrossCell.setNumber(
-      double.parse(totalGross.toStringAsFixed(2)),
-    );
+    if (hasData) {
+      totalGrossCell.setFormula(
+        'SUM($grossColLetter$firstDataRow:$grossColLetter$lastDataRow)',
+      );
+    } else {
+      totalGrossCell.setNumber(0);
+    }
     totalGrossCell.numberFormat = '0.00';
 
     final totalNetCell = sheet.getRangeByIndex(
@@ -932,9 +970,13 @@ final file = File(
       finalCol,
     );
 
-    totalNetCell.setNumber(
-      double.parse(totalNet.toStringAsFixed(2)),
-    );
+    if (hasData) {
+      totalNetCell.setFormula(
+        'SUM($finalLetter$firstDataRow:$finalLetter$lastDataRow)',
+      );
+    } else {
+      totalNetCell.setNumber(0);
+    }
     totalNetCell.numberFormat = '0.00';
 
     row++;
@@ -971,8 +1013,10 @@ final file = File(
     final grossSummary =
         sheet.getRangeByIndex(row, grossEndCol);
 
-    grossSummary.setNumber(
-      double.parse(totalGross.toStringAsFixed(2)),
+    // References the Total row's cell directly,
+    // so it always matches it and stays live.
+    grossSummary.setFormula(
+      '$grossColLetter$totalRow',
     );
     grossSummary.numberFormat = '0.00';
 
@@ -988,9 +1032,20 @@ final file = File(
         grossEndCol,
       );
 
-      lessSummary.setNumber(
-        double.parse(totalLess.toStringAsFixed(2)),
-      );
+      if (hasData) {
+        final lessRanges = lessSqFtLetters
+            .map(
+              (l) =>
+                  '$l$firstDataRow:$l$lastDataRow',
+            )
+            .join(',');
+
+        lessSummary.setFormula(
+          'SUM($lessRanges)',
+        );
+      } else {
+        lessSummary.setNumber(0);
+      }
       lessSummary.numberFormat = '0.00';
 
       row++;
@@ -1003,8 +1058,8 @@ final file = File(
     final netSummary =
         sheet.getRangeByIndex(row, grossEndCol);
 
-    netSummary.setNumber(
-      double.parse(totalNet.toStringAsFixed(2)),
+    netSummary.setFormula(
+      '$finalLetter$totalRow',
     );
     netSummary.numberFormat = '0.00';
 

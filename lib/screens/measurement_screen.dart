@@ -407,10 +407,10 @@ Future<void> showAddRowsBottomSheet(
     List<MeasurementRow> targetRows,
     int index,
   ) {
-    if (targetRows.length == 1) {
-      return;
-    }
-
+    // No minimum-row guard: every screen/section
+    // always has its own visible "Add Row"
+    // control, so it's fine to delete down to
+    // zero rows.
     targetRows[index].dispose();
 
     setState(() {
